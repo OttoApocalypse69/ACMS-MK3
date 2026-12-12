@@ -284,7 +284,9 @@ Work through the phases in order. The app must build and run at the end of every
 - Reading and writing Netpbm images: PBM, PGM, PPM and PAM (added 2026-11-20).
 - A hidden minigame, Flappy Pencil, behind the Konami code (added 2026-11-20).
 - ACMG, ACMS's own text format in CMG's spirit: a whole sprite, any Unicode character as a
-  colour (added 2026-12-12; specification in `docs/acmg.md`).
+  colour (added 2026-12-12). The format, its specification and its Rust library have their own
+  repository, <https://github.com/OttoApocalypse69/ACMG> (2026-12-12).
+- Larger limits: sprites up to 16 384 × 16 384, 100 000 frames, 16 384 layers (2026-12-12).
 
 ### Later / optional
 True indexed colour mode with palette-based colour cycling, more blend modes, command-line batch export (`acms export in.acms --sheet out.png`), plugin packages, macOS build.

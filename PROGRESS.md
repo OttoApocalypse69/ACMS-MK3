@@ -14,11 +14,61 @@ egui_dock 0.21.1, rfd 0.17, zip 9 (deflate only), png 0.18, gif 0.14, directorie
 serde_json 1, thiserror 2, anyhow 1, arboard 3.6, mlua 0.12 (vendored Lua 5.4),
 aseprite-loader 0.4.
 
+## Larger limits, and ACMG in a repository of its own (2026-12-12, asked for)
+
+### Limits
+
+| | before | now |
+|---|---|---|
+| Sprite | 4096 × 4096 | 16 384 × 16 384 |
+| Frames | 10 000 | 100 000 |
+| Layers, tags, slices | 4096 | 16 384 |
+| Palette colours / ramps | 256 / 256 | 4096 / 1024 |
+| Pictures of one file, one change, a script's pictures | 1 GB / 1 GB / 512 MB | 4 GB each |
+| Files read | 256 MB | 2 GB |
+
+- [x] The limits above, in `acms-core` and everything that reads files; the protections of the
+  security fixes stay as they were, with the new numbers.
+- [x] **Large sprites are drawn in tiles**: the canvas, the onion skin, reference pictures and
+  the Preview are textures of at most 4096 pixels on a side, or less if the graphics card takes
+  less (`tiled_texture.rs`). Before, a sprite larger than the card's largest texture would have
+  ended the app; egui's own default is 2048, so this was already a risk on small cards.
+- [x] Zoom goes down to 1/16, so a sprite of 16 384 fits on a screen.
+- [x] Adding frames, tags, slices and tilesets counts toward what one change may hold (each
+  keeps a copy of the list before it).
+- [x] Found on the way: an Aseprite file whose palette count is larger than its palette made
+  the import panic once 4096 colours were allowed; the count is now never more than the
+  palette has.
+
+### ACMG's own repository
+
+- [x] <https://github.com/OttoApocalypse69/ACMG>, public: `SPEC.md` (the format, now without
+  limits: a reader sets its own, and says which a file went past), a sample, and the `acmg`
+  crate: `read(bytes, &Limits)` and `write(&Document)`, no dependencies, no `unsafe`, Rust 1.88
+  or later, its own CI on Windows and Linux with the actions pinned. Tagged `v0.1.0`.
+- [x] ACMS uses the crate, pinned to the commit of `v0.1.0`; `acms-io::acmg` only turns its
+  documents into sprites and back, within ACMS's limits. `docs/acmg.md` points to the
+  repository and lists what ACMS reads.
+
+### How it was checked
+
+- A 12 000 × 9000 sprite opened in the release build: 9 tiles, marks drawn where they belong,
+  one across the corner where four tiles meet, whole.
+- Tests: tiles cut and updated across a seam; egui's 2048 default honoured; zoom levels; the
+  frame limit; tests of the old limits moved to the new ones (and to budgets they can set
+  small, where a real 4 GB file would be too heavy for CI).
+- The crate: 14 tests (round trip of a document with everything, the specification's example,
+  the sample, CMG under a header, any character as a colour, many colours, errors with their
+  line, limits, every byte of the sample changed or cut, the writer's refusals) and CI green
+  on both systems, Rust 1.88 included. ACMS: all tests on top of it.
+- **Not checked by me**: how a sprite of 16 384 × 16 384 feels to draw on (each change to it
+  is redrawn and uploaded; a stroke on the whole canvas holds two gigabytes in the history).
+
 ## ACMG, advanced character imagery (2026-12-12, asked for)
 
 ACMS's own text format, on CMG's principles (one character is one pixel, one line is one row,
-any text editor can read and draw it) but holding a whole sprite. Specification:
-[`docs/acmg.md`](docs/acmg.md).
+any text editor can read and draw it) but holding a whole sprite. Specification: now in
+<https://github.com/OttoApocalypse69/ACMG> (see above).
 
 - [x] `acms-io::acmg`: read and write. Directives for the canvas, colours (`color` in the
   palette, with names; `ink` for colours only pixels use), ramps, symmetry, layers and nested

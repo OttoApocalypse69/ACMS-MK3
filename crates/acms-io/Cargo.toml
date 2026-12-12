@@ -5,6 +5,9 @@ edition = "2024"
 
 [dependencies]
 acms-core = { version = "0.4.2", path = "../acms-core" }
+# The ACMG format's reader and writer, from its own repository; pinned to the commit of
+# its v0.1.0 tag, so that what is built never changes underneath.
+acmg = { git = "https://github.com/OttoApocalypse69/ACMG", rev = "96a0a96673ef73fdf406c9d67341c66f1c035624" }
 aseprite-loader = "0.4.2"
 gif = "0.14.2"
 png = "0.18.1"

@@ -134,6 +134,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "acmg"
+version = "0.1.0"
+source = "git+https://github.com/OttoApocalypse69/ACMG?rev=96a0a96673ef73fdf406c9d67341c66f1c035624#96a0a96673ef73fdf406c9d67341c66f1c035624"
+
+[[package]]
 name = "acms-app"
 version = "0.4.2"
 dependencies = [
@@ -164,6 +169,7 @@ dependencies = [
 name = "acms-io"
 version = "0.4.2"
 dependencies = [
+ "acmg",
  "acms-core",
  "aseprite-loader",
  "gif",

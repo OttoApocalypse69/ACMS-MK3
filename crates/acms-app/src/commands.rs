@@ -117,6 +117,9 @@ fn file_open(state: &mut AppState, params: &Params) -> CommandResult {
     if acms_io::cmg::is_cmg_path(&path) {
         return import_cmg(state, &path);
     }
+    if acms_io::acmg::is_acmg_path(&path) {
+        return import_acmg(state, &path);
+    }
     if acms_io::netpbm::is_netpbm_path(&path) {
         return import_netpbm(state, &path);
     }
@@ -135,6 +138,10 @@ fn import_aseprite(state: &mut AppState, path: &Path) -> CommandResult {
 
 fn import_cmg(state: &mut AppState, path: &Path) -> CommandResult {
     open_imported(state, path, acms_io::cmg::import_cmg_from_path(path))
+}
+
+fn import_acmg(state: &mut AppState, path: &Path) -> CommandResult {
+    open_imported(state, path, acms_io::acmg::import_acmg_from_path(path))
 }
 
 /// Opens a sprite read from another program's file as a new, untitled sprite, and says what
@@ -224,6 +231,41 @@ fn file_export_netpbm(state: &mut AppState, params: &Params) -> CommandResult {
         state.dialog = Some(Dialog::Message {
             title: "Exported with Changes".to_owned(),
             text: notes.join("\n"),
+        });
+    }
+    Ok(())
+}
+
+fn file_import_acmg(state: &mut AppState, params: &Params) -> CommandResult {
+    match params.text("path") {
+        Some(path) => import_acmg(state, Path::new(path)),
+        None => {
+            state.file_request = Some(FileRequest::ImportAcmg);
+            Ok(())
+        }
+    }
+}
+
+/// Writes the whole sprite as an ACMG character image.
+fn file_export_acmg(state: &mut AppState, params: &Params) -> CommandResult {
+    let Some(path) = params.text("path").map(PathBuf::from) else {
+        state.file_request = Some(FileRequest::Export {
+            command: "file.export_acmg",
+            params: params.clone(),
+            file_type: ("ACMG character image", "acmg"),
+        });
+        return Ok(());
+    };
+    let document = state.editor.document().ok_or_else(no_document)?;
+    let report = acms_io::acmg::export_acmg_to_path(document.sprite(), &path).map_err(|err| {
+        CommandError::failed(format!("Could not export {}: {err}", path.display()))
+    })?;
+    state.log.push(format!("Exported {}", path.display()));
+    if !report.notes.is_empty() {
+        state.log.extend(report.notes.iter().cloned());
+        state.dialog = Some(Dialog::Message {
+            title: "Exported with Changes".to_owned(),
+            text: report.notes.join("\n"),
         });
     }
     Ok(())
@@ -544,6 +586,15 @@ pub fn register_builtin(registry: &mut CommandRegistry<AppState>) -> Result<(), 
     registry.register(
         Command::new("file.import_cmg", "Import CMG Image…", file_import_cmg)
             .optional_param("path", Text),
+    )?;
+    registry.register(
+        Command::new("file.import_acmg", "Import ACMG Image…", file_import_acmg)
+            .optional_param("path", Text),
+    )?;
+    registry.register(
+        Command::new("file.export_acmg", "Export ACMG Image…", file_export_acmg)
+            .optional_param("path", Text)
+            .enabled_when(has_document),
     )?;
     registry.register(
         Command::new("file.export_cmg", "Export CMG Image…", file_export_cmg)

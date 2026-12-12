@@ -1,9 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Tells the desktop that .acms files are ACMS sprites, so they open in the app. -->
+<!-- Tells the desktop that .acms and .acmg files are ACMS sprites, so they open in the app.
+     ACMG is text: text editors are offered for it as well. -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-acms-sprite">
     <comment>ACMS sprite</comment>
     <glob pattern="*.acms"/>
+    <icon name="acms-mk3"/>
+  </mime-type>
+  <mime-type type="image/x-acmg">
+    <comment>ACMG character image</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.acmg"/>
+    <magic priority="60">
+      <match type="string" offset="0" value="ACMG "/>
+    </magic>
     <icon name="acms-mk3"/>
   </mime-type>
 </mime-info>

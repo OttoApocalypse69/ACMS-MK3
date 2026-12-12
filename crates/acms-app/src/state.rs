@@ -335,6 +335,7 @@ pub enum FileRequest {
     ReferenceImage,
     ImportAseprite,
     ImportCmg,
+    ImportAcmg,
     ImportNetpbm,
     /// Asks where to save a Netpbm image; the extension chosen picks the kind.
     ExportNetpbm,

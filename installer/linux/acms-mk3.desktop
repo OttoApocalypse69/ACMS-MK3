@@ -8,5 +8,5 @@ Icon=acms-mk3
 Terminal=false
 Categories=Graphics;2DGraphics;RasterGraphics;
 Keywords=pixel;sprite;animation;tileset;aseprite;
-MimeType=application/x-acms-sprite;
+MimeType=application/x-acms-sprite;image/x-acmg;
 StartupWMClass=acms-mk3

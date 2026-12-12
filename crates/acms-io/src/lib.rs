@@ -1,5 +1,6 @@
 //! ACMS IO: the `.acms` project format and import/export.
 
+pub mod acmg;
 pub mod acms;
 pub mod aseprite;
 pub mod cmg;

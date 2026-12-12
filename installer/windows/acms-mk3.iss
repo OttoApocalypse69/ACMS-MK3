@@ -73,11 +73,16 @@ Root: HKA; Subkey: "Software\Classes\ACMS.Sprite\shell\open\command"; ValueType:
 Root: HKA; Subkey: "Software\Classes\.acms"; ValueType: string; ValueName: ""; ValueData: "ACMS.Sprite"; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: associate
 Root: HKA; Subkey: "Software\Classes\.acms"; Flags: uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\.acms\OpenWithProgids"; ValueType: string; ValueName: "ACMS.Sprite"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
+; .acmg is ACMS's own text format too: the same, so a text editor stays a choice under "Open with".
+Root: HKA; Subkey: "Software\Classes\.acmg"; ValueType: string; ValueName: ""; ValueData: "ACMS.Sprite"; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: associate
+Root: HKA; Subkey: "Software\Classes\.acmg"; Flags: uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\.acmg\OpenWithProgids"; ValueType: string; ValueName: "ACMS.Sprite"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
 ; "Open with" lists the app for Aseprite and CMG files too, without taking them over.
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".acms"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".aseprite"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".ase"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".acmg"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".cmg"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".pbm"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".pgm"; ValueData: ""

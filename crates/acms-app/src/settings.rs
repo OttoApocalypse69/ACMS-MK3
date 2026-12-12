@@ -816,6 +816,72 @@ mod tests {
     }
 
     #[test]
+    fn acmg_images_are_opened_imported_and_exported() {
+        let dir = TempDir::new("acmg");
+        let mut f = Fixture::new();
+        f.run("file.import_acmg");
+        assert_eq!(f.state.file_request.take(), Some(FileRequest::ImportAcmg));
+        assert!(!f.is_enabled("file.export_acmg"), "export needs a sprite");
+
+        // A .acmg file opens like any sprite.
+        let file = dir.path().join("face.acmg");
+        let text = "ACMG 1\nsize 3 2\ncolor █ #102030 \"Ink\"\nlayer \"Face\"\n\
+                    frame 100\ncel \"Face\"\n█ █\n███\nframe 50\ncel \"Face\" same 1\n";
+        std::fs::write(&file, text).unwrap();
+        f.run_with(
+            "file.open",
+            Params::new().with("path", file.to_string_lossy().into_owned()),
+        );
+        assert_eq!(f.state.dialog, None);
+        let sprite = f.document().sprite();
+        assert_eq!(
+            (sprite.width(), sprite.height(), sprite.frames().len()),
+            (3, 2, 2)
+        );
+        assert_eq!(sprite.palette().entries()[0].name.as_deref(), Some("Ink"));
+        assert_eq!(f.state.file_path, None);
+
+        // Exported, it reads back as the same sprite.
+        let out = dir.path().join("out.acmg");
+        f.run("file.export_acmg");
+        assert!(matches!(
+            f.state.file_request.take(),
+            Some(FileRequest::Export {
+                command: "file.export_acmg",
+                ..
+            })
+        ));
+        f.run_with(
+            "file.export_acmg",
+            Params::new().with("path", out.to_string_lossy().into_owned()),
+        );
+        assert_eq!(f.state.dialog, None);
+        let again = acms_io::acmg::import_acmg_from_path(&out).unwrap().sprite;
+        assert_eq!(again.frames(), f.document().sprite().frames());
+        assert_eq!(
+            acms_core::compositor::compose(&again, 1),
+            acms_core::compositor::compose(f.document().sprite(), 1)
+        );
+
+        // A broken file says where it is broken.
+        let broken = dir.path().join("broken.acmg");
+        std::fs::write(
+            &broken,
+            "ACMG 1\nsize 2 2\nlayer \"A\"\nframe 1\ncel \"A\"\néé\néé\n",
+        )
+        .unwrap();
+        f.run_with(
+            "file.import_acmg",
+            Params::new().with("path", broken.to_string_lossy().into_owned()),
+        );
+        assert!(
+            matches!(&f.state.dialog, Some(Dialog::Message { text, .. }) if text.contains("line 6")),
+            "{:?}",
+            f.state.dialog
+        );
+    }
+
+    #[test]
     fn cmg_images_are_opened_imported_and_exported() {
         let dir = TempDir::new("cmg");
         let mut f = Fixture::new();

@@ -1,0 +1,31 @@
+ACMG 1
+# A beating heart, 9 × 8, in block characters: open it in a text editor too.
+size 9 8
+color █ #1A1C2C "Outline"
+color ▓ #B13E53 "Red"
+color ▒ #EF7D57 "Light red"
+color ░ #FFFFFF80 "Shine"
+ramp █ ▓ ▒
+layer "Heart"
+layer "Shine" opacity 200
+tag "Beat" 1 2 pingpong #B13E53
+frame 500
+cel "Heart"
+ ██   ██
+█▓▓█ █▓▓█
+█▓▒▓█▓▓▓█
+█▓▓▓▓▓▓▓█
+ █▓▓▓▓▓█
+  █▓▓▓█
+   █▓█
+    █
+cel "Shine" at 2 2 size 1 1
+░
+frame 150
+cel "Heart" at 1 1 size 7 6
+ █   █
+█▓██▓▓█
+█▒▓▓▓▓█
+ █▓▓▓█
+  █▓█
+   █

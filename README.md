@@ -107,6 +107,12 @@ All of them can be changed in **Edit → Keyboard Shortcuts…**.
 
 - **`.acms`** is the editor's own format: a zip archive with a readable `manifest.json` and
   one PNG per picture. Older versions of the format are upgraded when opened.
+- **`.acmg`** ("advanced character imagery") is ACMS's own text format: a whole sprite as text,
+  one character per pixel, readable and drawable in any text editor. Any Unicode character can
+  stand for a colour (`█`, `é`, `λ`, `龍`…), with transparency and names; layers, groups,
+  frames, linked cels, tags, slices, ramps and symmetry all come across. A CMG picture under a
+  few header lines is an ACMG file. File → Import / Export ACMG Image…; the format is described
+  in [`docs/acmg.md`](docs/acmg.md).
 - **`.cmg`** files, the "character imagery" text format of
   [CMG_raylib](https://www.cem.pp.ua/Akumarin/CMG_raylib), can be opened and written (File →
   Import CMG Image…, Export CMG Image…). Each character is one pixel in one of 94 fixed

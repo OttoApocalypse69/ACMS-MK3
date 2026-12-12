@@ -54,7 +54,7 @@ const SCRIPT_FAMILIES: [&str; 21] = [
 
 /// Commands outside those families that a script may run. Files are only reached through
 /// a path, which must be inside a folder the user picked for the script.
-const SCRIPT_COMMANDS: [&str; 26] = [
+const SCRIPT_COMMANDS: [&str; 28] = [
     "edit.undo",
     "edit.redo",
     "edit.clear",
@@ -63,12 +63,14 @@ const SCRIPT_COMMANDS: [&str; 26] = [
     "file.open",
     "file.save_as",
     "file.import_aseprite",
+    "file.import_acmg",
     "file.import_cmg",
     "file.import_netpbm",
     "file.export_png",
     "file.export_gif",
     "file.export_sequence",
     "file.export_sheet",
+    "file.export_acmg",
     "file.export_cmg",
     "file.export_netpbm",
     "file.export_tileset",
@@ -87,10 +89,11 @@ const SCRIPT_COMMANDS: [&str; 26] = [
 const MAX_DOCUMENTS_FOR_SCRIPTS: usize = 16;
 
 /// The commands that open a sprite.
-const OPENING: [&str; 5] = [
+const OPENING: [&str; 6] = [
     "file.new",
     "file.open",
     "file.import_aseprite",
+    "file.import_acmg",
     "file.import_cmg",
     "file.import_netpbm",
 ];

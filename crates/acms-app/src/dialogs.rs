@@ -1072,6 +1072,13 @@ pub fn resolve_file_request(
             let Some(path) = picked else { return };
             ("file.import_cmg", Params::new().with("path", text(path)))
         }
+        FileRequest::ImportAcmg => {
+            let picked = dialog
+                .add_filter("ACMG character image", &["acmg"])
+                .pick_file();
+            let Some(path) = picked else { return };
+            ("file.import_acmg", Params::new().with("path", text(path)))
+        }
         FileRequest::ImportAseprite => {
             let picked = dialog
                 .add_filter("Aseprite file", &["aseprite", "ase"])
@@ -1087,7 +1094,7 @@ pub fn resolve_file_request(
                 .add_filter(
                     "Sprites",
                     &[
-                        "acms", "aseprite", "ase", "cmg", "pbm", "pgm", "ppm", "pnm", "pam",
+                        "acms", "aseprite", "ase", "acmg", "cmg", "pbm", "pgm", "ppm", "pnm", "pam",
                     ],
                 )
                 .add_filter("ACMS sprite", &["acms"])

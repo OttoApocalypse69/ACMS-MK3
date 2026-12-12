@@ -14,6 +14,60 @@ egui_dock 0.21.1, rfd 0.17, zip 9 (deflate only), png 0.18, gif 0.14, directorie
 serde_json 1, thiserror 2, anyhow 1, arboard 3.6, mlua 0.12 (vendored Lua 5.4),
 aseprite-loader 0.4.
 
+## ACMG, advanced character imagery (2026-12-12, asked for)
+
+ACMS's own text format, on CMG's principles (one character is one pixel, one line is one row,
+any text editor can read and draw it) but holding a whole sprite. Specification:
+[`docs/acmg.md`](docs/acmg.md).
+
+- [x] `acms-io::acmg`: read and write. Directives for the canvas, colours (`color` in the
+  palette, with names; `ink` for colours only pixels use), ramps, symmetry, layers and nested
+  groups with their properties, frames with durations, cels with a place and a size, linked
+  cels (`same N`), tags and slices
+- [x] **Any Unicode character is a colour** (asked for while it was being made): one character
+  per pixel always, over 200 000 colours. Characters that would not show as one character in
+  their place are refused as keys: white space and control characters, invisible ones,
+  combining marks, right-to-left letters, and `"`. Writing gives out ASCII letters, digits
+  and signs first, then block elements (`█▓▒░`), accented Latin, Greek, Cyrillic and Armenian,
+  and wide CJK characters only beyond those (the export says so)
+- [x] A file without colours of its own has CMG's 94, so a CMG picture under a few header lines
+  is an ACMG file; a sprite in CMG's colours is written with `palette cmg`
+- [x] File → Import ACMG Image…, Export ACMG Image…; `.acmg` opens with File → Open, drag and
+  drop and the command line; scripts may use both commands (with a path in a picked folder)
+- [x] Installers: `.acmg` opens in ACMS on Windows (a text editor stays under "Open with") and
+  has its own MIME type on Linux, a kind of text with `ACMG ` as its magic
+
+### Decisions
+
+- **Version 1, refused when newer**: a reader does not guess at a version it does not know.
+- **Layers are named, and names are unique**: cels say which layer they belong to by name, so
+  a file can be written and read by hand. Layers with the same name are numbered on export.
+- **Cels keep their own place and size**: only the part of a cel that has pixels is written,
+  and trailing transparent pixels of a row are left off.
+- **Left out on export**: reference layers (not part of the picture); tilemap layers are
+  written as ordinary layers with the picture their tiles make. The export says so.
+- **The same limits as `.acms`**: 4096 × 4096, 10 000 frames, 4096 layers, tags and slices,
+  256 palette colours, 1 GB of pixels, 64 groups deep (counted as they are read, no
+  recursion), and errors name the line.
+
+### How it was checked
+
+- Round trips of the layered, animated (links, tags) and drawn test sprites give the same
+  sprite; the tiled one gives the same picture and slices.
+- The example in the specification is read by a test, and gives the face it describes.
+- A CMG picture under a header reads as `import_cmg` reads it, palette included.
+- Any character a colour: blocks, a CJK ideograph and an emoji as keys; combining, invisible,
+  right-to-left, tab, two characters and `"` refused. 200 colours stay narrow; 1024 colours
+  use wide characters and the export says so.
+- Mistakes with their line: wrong header, sizes, rows too long, rows missing, unknown colours,
+  layers and frames, unclosed groups and texts, unknown directives; a newer version is
+  refused; garbage is an error, not a panic; 10 000 nested groups and cels larger than the
+  budget are refused.
+- In the app: Import asks for a file, Export needs a sprite, `.acmg` opens with File → Open,
+  exports and reads back the same, and a broken file names its line.
+- **Not checked by me**: how the files look in particular text editors and fonts (wide
+  characters line up differently from editor to editor).
+
 ## Security fixes from the second audit (2026-11-20, asked for)
 
 A second audit (`pass2_audit_report.md`, against `b0491ce`) found ten more problems, P2-01 to

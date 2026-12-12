@@ -46,7 +46,7 @@ libraries. They do not have `os`, `io`, `debug`, `package`, `require`, `load`, `
   the error with `pcall`, `xpcall` or `coroutine.resume` does not help: it is raised again,
   and the application does nothing more for the script.
 - **Memory:** a script that uses more than 256 MB is stopped. Pictures a script holds
-  (`cel:image()`, `image:clone()`) may take 512 MB together; let go of the ones you no
+  (`cel:image()`, `image:clone()`) may take 4 GB together; let go of the ones you no
   longer need.
 - **Patterns:** matching cannot be stopped halfway, so `string.find`, `match`, `gmatch` and
   `gsub` first estimate how much work a call can be (the length of the text, the length of

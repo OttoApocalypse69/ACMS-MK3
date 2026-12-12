@@ -16,8 +16,9 @@ pub const MAX_EXPORT_SCALE: u32 = 64;
 /// Widest and tallest picture that is read or exported, in pixels.
 pub const MAX_IMAGE_SIDE: u32 = 16_384;
 
-/// Most pixels a picture that is read or exported may have (a quarter of a gigabyte).
-pub const MAX_IMAGE_PIXELS: u64 = 64 * 1024 * 1024;
+/// Most pixels a picture that is read or exported may have: a whole canvas of the largest
+/// size (a gigabyte).
+pub const MAX_IMAGE_PIXELS: u64 = 16_384 * 16_384;
 
 /// Whether a picture of this size may be made.
 pub fn image_size_allowed(width: u64, height: u64) -> bool {

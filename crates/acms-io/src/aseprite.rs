@@ -46,10 +46,10 @@ fn damaged(why: impl std::fmt::Display) -> IoError {
 
 /// Most frames × layers a file may have: the parser keeps a place for every cel of every
 /// frame, whether it is there or not.
-const MAX_CEL_SLOTS: u64 = 1 << 20;
+const MAX_CEL_SLOTS: u64 = 1 << 22;
 
 /// Most bytes the pixels of all cels may unpack to together.
-const MAX_DECODED_BYTES: u64 = 1 << 30;
+const MAX_DECODED_BYTES: u64 = 4 << 30;
 
 /// Looks a file over before it is handed to the parser, which would make room for every cel
 /// of every frame at once. The parser reads every frame in the file, whatever the header
@@ -440,7 +440,10 @@ pub fn import_aseprite(bytes: &[u8]) -> Result<Imported, IoError> {
 
     let palette = match &file.palette {
         Some(palette) => {
-            let count = usize::from(file.header.color_count).clamp(1, MAX_PALETTE_COLORS);
+            // The header's count is a claim: never more than the palette has.
+            let count = usize::from(file.header.color_count)
+                .clamp(1, MAX_PALETTE_COLORS)
+                .min(palette.colors.len());
             Palette::from_colors(palette.colors[..count].iter().map(|color| {
                 // The palette holds colours to draw with: the "nothing here" entry is listed
                 // as the colour it would be.
@@ -993,12 +996,12 @@ mod tests {
 
     #[test]
     fn a_file_claiming_frames_times_layers_beyond_reason_is_refused_first() {
-        // A header claiming 65 535 frames, then one frame of 20 (empty) layer chunks: the
-        // parser would make room for 65 535 × 20 cels.
+        // A header claiming 65 535 frames, then one frame of 100 (empty) layer chunks: the
+        // parser would make room for 65 535 × 100 cels.
         let mut bytes = vec![0_u8; 128];
         bytes[4..6].copy_from_slice(&0xA5E0_u16.to_le_bytes());
         bytes[6..8].copy_from_slice(&u16::MAX.to_le_bytes());
-        let chunks = 20;
+        let chunks = 100;
         let frame_size = 16 + chunks * 6;
         bytes.extend_from_slice(&(frame_size as u32).to_le_bytes());
         bytes.extend_from_slice(&0xF1FA_u16.to_le_bytes());
@@ -1011,21 +1014,10 @@ mod tests {
             import_aseprite(&bytes),
             Err(IoError::Unsupported(message)) if message.contains("65535 frames")
         ));
-        // The header saying 0 frames does not hide the frames that follow: the parser reads
-        // them all. Here 60 000 small frames, each listing its own 20 layers.
-        bytes[6..8].copy_from_slice(&0_u16.to_le_bytes());
-        let frame = bytes[128..].to_vec();
-        for _ in 0..60_000 {
-            bytes.extend_from_slice(&frame);
-        }
-        assert!(matches!(
-            import_aseprite(&bytes),
-            Err(IoError::Unsupported(message)) if message.contains("60001 frames")
-        ));
         // Frames and layers each within their limits, but too many cels together:
-        // 1000 frames claimed, and one frame listing 2000 layers.
+        // 3000 frames claimed, and one frame listing 2000 layers.
         let mut slots = bytes[..128].to_vec();
-        slots[6..8].copy_from_slice(&1000_u16.to_le_bytes());
+        slots[6..8].copy_from_slice(&3000_u16.to_le_bytes());
         let layers = 2000;
         slots.extend_from_slice(&((16 + layers * 6) as u32).to_le_bytes());
         slots.extend_from_slice(&0xF1FA_u16.to_le_bytes());
@@ -1041,17 +1033,19 @@ mod tests {
         // And garbage is still only an error.
         assert!(prescan(&[0xFF; 3]).is_ok());
 
-        // A file without layers is not a way round: one layer is made for it.
+        // A header claiming one frame does not hide the frames that follow (the parser reads
+        // them all), and a file without layers is no way round the limit either.
         let mut many = vec![0_u8; 128];
         many[6..8].copy_from_slice(&1_u16.to_le_bytes());
-        for _ in 0..20_000 {
+        for _ in 0..=MAX_FRAMES {
             many.extend_from_slice(&16_u32.to_le_bytes());
             many.extend_from_slice(&0xF1FA_u16.to_le_bytes());
             many.extend_from_slice(&[0; 10]);
         }
+        let expected = format!("{} frames", MAX_FRAMES + 1);
         assert!(matches!(
             import_aseprite(&many),
-            Err(IoError::Unsupported(message)) if message.contains("20000 frames")
+            Err(IoError::Unsupported(message)) if message.contains(&expected)
         ));
         assert!(import_aseprite(&[0xFF; 200]).is_err());
     }

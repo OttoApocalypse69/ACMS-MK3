@@ -28,6 +28,7 @@ mod state;
 mod status;
 mod theme;
 mod tile_commands;
+mod tiled_texture;
 mod timeline;
 
 /// The icon of the window and the task bar, drawn by `assets/icon/make_icon.py`.

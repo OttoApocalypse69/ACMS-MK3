@@ -51,7 +51,7 @@ const OP_OVERHEAD: usize = std::mem::size_of::<Op>();
 
 /// Most memory the changes of one transaction may hold. Edits of every frame at once (scaling
 /// the sprite, merging, flattening) are refused beyond it rather than run out of memory.
-pub const MAX_TRANSACTION_BYTES: usize = 1 << 30;
+pub const MAX_TRANSACTION_BYTES: usize = 4 << 30;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Op {
@@ -445,6 +445,8 @@ impl Transaction<'_> {
         let size = |side: u32| side.clamp(1, MAX_TILE_SIZE);
         let tileset = Tileset::new(id, name, size(tile_width), size(tile_height));
         self.edit_frames(|state| state.tilesets.push(tileset));
+        // Each addition keeps a copy of the list before it: many in one change add up.
+        self.check_budget(0)?;
         Ok(id)
     }
 
@@ -514,6 +516,8 @@ impl Transaction<'_> {
             });
         }
         self.edit_slices(|slices| slices.push(slice));
+        // Each addition keeps a copy of the list before it: many in one change add up.
+        self.check_budget(0)?;
         Ok(self.sprite.slices().len() - 1)
     }
 
@@ -606,6 +610,7 @@ impl Transaction<'_> {
                 }
             }
         });
+        self.check_budget(0)?;
         Ok(())
     }
 
@@ -760,6 +765,8 @@ impl Transaction<'_> {
             });
         }
         self.edit_frames(|state| state.tags.push(tag));
+        // Each addition keeps a copy of the list before it: many in one change add up.
+        self.check_budget(0)?;
         Ok(self.sprite.tags().len() - 1)
     }
 
@@ -3197,8 +3204,9 @@ mod canvas_tests {
             doc.sprite().cel(L1, 0).unwrap().rect(),
             Rect::new(5, 3, 2, 1)
         );
-        let bad = doc.transact("Bad", |tx| tx.scale_sprite(5000, 5));
-        assert_eq!(bad, Err(SpriteError::InvalidSize(5000, 5)));
+        let too_wide = MAX_SPRITE_SIZE + 1;
+        let bad = doc.transact("Bad", |tx| tx.scale_sprite(too_wide, 5));
+        assert_eq!(bad, Err(SpriteError::InvalidSize(too_wide, 5)));
     }
 
     #[test]
@@ -3266,17 +3274,23 @@ mod canvas_tests {
 
     #[test]
     fn frames_tags_slices_and_tilesets_stop_at_their_limits() {
-        let mut doc = Document::new(Sprite::new(4, 4).unwrap());
-        let result = doc.transact("Frames", |tx| {
-            for _ in 0..MAX_FRAMES {
-                tx.add_frame(0, None)?;
-            }
-            Ok::<_, SpriteError>(())
-        });
+        // A sprite with all the frames it can have takes no more.
+        let full = Sprite::from_parts(
+            4,
+            4,
+            Palette::default_palette(),
+            vec![Layer::image(L1, "A")],
+            vec![Frame { duration_ms: 100 }; MAX_FRAMES],
+            Vec::new(),
+        )
+        .unwrap();
+        let mut doc = Document::new(full);
+        let result = doc.transact("Frame", |tx| tx.add_frame(0, None));
         assert!(matches!(
             result,
             Err(SpriteError::TooMany { what: "frames", .. })
         ));
+        let mut doc = Document::new(Sprite::new(4, 4).unwrap());
         let result = doc.transact("Sets", |tx| {
             for _ in 0..=MAX_TILESETS {
                 tx.add_tileset("T", 4, 4)?;

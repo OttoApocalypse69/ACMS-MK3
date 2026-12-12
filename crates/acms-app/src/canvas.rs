@@ -19,6 +19,7 @@ use crate::commands;
 use crate::keymap::Keymap;
 use crate::state::AppState;
 use crate::theme::ThemeKind;
+use crate::tiled_texture::TiledTexture;
 
 /// Side of one checkerboard square, in screen pixels.
 const CHECKER_SIZE: f32 = 8.0;
@@ -73,14 +74,10 @@ impl Geometry {
     }
 }
 
-fn color_image(image: &Image) -> ColorImage {
-    let size = [image.width() as usize, image.height() as usize];
-    ColorImage::from_rgba_unmultiplied(size, &image.to_rgba_bytes())
-}
-
 /// A reference layer as the canvas draws it this frame.
 struct ReferenceView {
-    texture: egui::TextureId,
+    /// Which of [`CanvasView::references`] it shows.
+    slot: usize,
     /// The canvas area the picture is stretched over.
     rect: PixelRect,
     opacity: u8,
@@ -92,13 +89,13 @@ struct ReferenceView {
 #[derive(Default)]
 pub struct CanvasView {
     /// The onion skin, and the generation, revision, frame and settings it was made for.
-    onion_texture: Option<((u64, u64, usize, OnionSkin), TextureHandle)>,
+    onion_texture: Option<((u64, u64, usize, OnionSkin), TiledTexture)>,
     /// One texture per reference picture in use.
-    references: Vec<(std::sync::Arc<Image>, TextureHandle)>,
+    references: Vec<(std::sync::Arc<Image>, TiledTexture)>,
     /// The flattened frame; only what changed is recomposed.
     cache: FrameCache,
     /// The texture showing `cache`, and the editor generation it was made for.
-    sprite_texture: Option<(u64, TextureHandle)>,
+    sprite_texture: Option<(u64, TiledTexture)>,
     checker_texture: Option<(ThemeKind, TextureHandle)>,
     /// Wheel movement not yet turned into a whole zoom step.
     wheel: f32,
@@ -177,26 +174,34 @@ impl CanvasView {
         let checker_uv = Rect::from_min_size(Pos2::ZERO, squares);
         painter.image(checker, sprite_rect, checker_uv, Color32::WHITE);
 
-        let whole = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
         let references = self.reference_views(ui.ctx(), &state.editor);
-        let draw_references = |below: bool| {
+        let draw_references = |me: &Self, below: bool| {
             // Clipped to the canvas, like everything else that belongs to the sprite.
             let clipped = painter.with_clip_rect(sprite_rect.intersect(viewport));
             for view in references.iter().filter(|view| view.below == below) {
                 let tint = Color32::from_white_alpha(view.opacity);
-                clipped.image(view.texture, geometry.screen_rect(view.rect), whole, tint);
+                if let Some((_, texture)) = me.references.get(view.slot) {
+                    texture.paint(&clipped, geometry.screen_rect(view.rect), tint);
+                }
             }
         };
-        draw_references(true);
-        if let Some(onion) = self.onion(ui.ctx(), state) {
-            painter.image(onion, sprite_rect, whole, Color32::WHITE);
+        draw_references(self, true);
+        if self.onion(ui.ctx(), state)
+            && let Some((_, onion)) = &self.onion_texture
+        {
+            onion.paint(&painter, sprite_rect, Color32::WHITE);
         }
 
-        let sprite_texture = self.sprite(ui.ctx(), &mut state.editor);
+        let has_sprite = self.sprite(ui.ctx(), &mut state.editor);
+        let sprite_texture = self
+            .sprite_texture
+            .as_ref()
+            .map(|(_, texture)| texture)
+            .filter(|_| has_sprite);
         if let Some(texture) = sprite_texture {
-            painter.image(texture, sprite_rect, whole, Color32::WHITE);
+            texture.paint(&painter, sprite_rect, Color32::WHITE);
         }
-        draw_references(false);
+        draw_references(self, false);
 
         // Tiled mode: the sprite repeated all around, to see how its edges meet.
         if let Some(texture) = sprite_texture.filter(|_| state.editor.options.tiled) {
@@ -211,7 +216,7 @@ impl CanvasView {
                     continue;
                 }
                 painter.image(checker, copy, checker_uv, Color32::WHITE);
-                painter.image(texture, copy, whole, Color32::WHITE);
+                texture.paint(&painter, copy, Color32::WHITE);
                 painter.rect_filled(copy, 0.0, dim);
             }
         }
@@ -607,13 +612,16 @@ impl CanvasView {
         }
     }
 
-    /// The texture of the flattened sprite, brought up to date with what changed.
-    fn sprite(&mut self, ctx: &egui::Context, editor: &mut Editor) -> Option<egui::TextureId> {
+    /// Brings the texture of the flattened sprite up to date with what changed. Whether there
+    /// is a sprite to show.
+    fn sprite(&mut self, ctx: &egui::Context, editor: &mut Editor) -> bool {
         let generation = editor.generation();
         let damage = editor.take_damage();
-        let document = editor.document()?;
+        let Some(document) = editor.document() else {
+            return false;
+        };
         let (sprite, frame) = (document.sprite(), document.active_frame());
-        let size = [sprite.width() as usize, sprite.height() as usize];
+        let size = [sprite.width(), sprite.height()];
 
         let current = match &mut self.sprite_texture {
             Some((made_for, texture)) if *made_for == generation && texture.size() == size => {
@@ -627,31 +635,28 @@ impl CanvasView {
                 // Only the part that changed is flattened and uploaded again.
                 let redrawn = self.cache.refresh(sprite, frame, editor.overlay(), damage);
                 if !redrawn.is_empty() {
-                    let part = self.cache.image().crop(redrawn);
-                    let at = [redrawn.x as usize, redrawn.y as usize];
-                    texture.set_partial(at, color_image(&part), SPRITE_TEXTURE);
+                    texture.update(self.cache.image(), redrawn);
                 }
             }
             None => {
                 self.cache.invalidate();
                 self.cache.refresh(sprite, frame, editor.overlay(), damage);
-                let image = color_image(self.cache.image());
-                let texture = ctx.load_texture("canvas", image, SPRITE_TEXTURE);
+                let texture = TiledTexture::new(ctx, "canvas", self.cache.image(), SPRITE_TEXTURE);
                 self.sprite_texture = Some((generation, texture));
             }
         }
-        self.sprite_texture
-            .as_ref()
-            .map(|(_, texture)| texture.id())
+        true
     }
     /// The onion skin for the frame being shown, redone only when the sprite, the frame or
     /// the settings change. `None` when it is off, when playing, or with a single frame.
-    fn onion(&mut self, ctx: &egui::Context, state: &AppState) -> Option<egui::TextureId> {
-        let document = state.editor.document()?;
+    fn onion(&mut self, ctx: &egui::Context, state: &AppState) -> bool {
+        let Some(document) = state.editor.document() else {
+            return false;
+        };
         let sprite = document.sprite();
         if !state.onion_enabled || state.playing.is_some() || sprite.frames().len() < 2 {
             self.onion_texture = None;
-            return None;
+            return false;
         }
         let key = (
             state.editor.generation(),
@@ -661,10 +666,10 @@ impl CanvasView {
         );
         if !matches!(&self.onion_texture, Some((made_for, _)) if *made_for == key) {
             let skin = compositor::onion_skin(sprite, key.2, &state.onion);
-            let texture = ctx.load_texture("onion", color_image(&skin), SPRITE_TEXTURE);
+            let texture = TiledTexture::new(ctx, "onion", &skin, SPRITE_TEXTURE);
             self.onion_texture = Some((key, texture));
         }
-        self.onion_texture.as_ref().map(|(_, texture)| texture.id())
+        true
     }
 
     /// The visible reference layers, with a texture for each picture. A reference below
@@ -690,26 +695,36 @@ impl CanvasView {
                 .iter()
                 .position(|(image, _)| std::sync::Arc::ptr_eq(image, &reference.image));
             let slot = known.unwrap_or_else(|| {
-                let texture = ctx.load_texture(
-                    "reference",
-                    color_image(&reference.image),
-                    TextureOptions::LINEAR,
-                );
+                let texture =
+                    TiledTexture::new(ctx, "reference", &reference.image, TextureOptions::LINEAR);
                 self.references.push((reference.image.clone(), texture));
                 self.references.len() - 1
             });
-            in_use.push(self.references[slot].1.id());
+            in_use.push(std::sync::Arc::as_ptr(&reference.image));
             if entry.shown && reference.opacity > 0 {
                 views.push(ReferenceView {
-                    texture: self.references[slot].1.id(),
+                    slot,
                     rect: reference.rect,
                     opacity: reference.opacity,
                     below: first_image.is_none_or(|first| index < first),
                 });
             }
         }
-        self.references
-            .retain(|(_, texture)| in_use.contains(&texture.id()));
+        // Pictures no longer in use go; the slots of the views follow.
+        let kept: Vec<usize> = (0..self.references.len())
+            .filter(|&slot| in_use.contains(&std::sync::Arc::as_ptr(&self.references[slot].0)))
+            .collect();
+        let mut index = 0;
+        self.references.retain(|_| {
+            index += 1;
+            kept.contains(&(index - 1))
+        });
+        for view in &mut views {
+            view.slot = kept
+                .iter()
+                .position(|&slot| slot == view.slot)
+                .unwrap_or(usize::MAX);
+        }
         views
     }
 

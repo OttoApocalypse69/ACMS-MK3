@@ -47,7 +47,7 @@ pub enum IoError {
 
 /// Most bytes a file that is opened may have. Larger files are refused before anything is
 /// read, so that a huge (or endless, like a device) file cannot use up the memory.
-pub const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;
+pub const MAX_FILE_BYTES: u64 = 2 << 30;
 
 /// Reads a whole file of at most [`MAX_FILE_BYTES`].
 pub fn read_file(path: &Path) -> Result<Vec<u8>, IoError> {

@@ -30,7 +30,7 @@ const MAX_DIALOG_TEXT: usize = 4096;
 
 /// Most bytes the pictures scripts hold may take together. They live outside Lua, so the
 /// memory limit of the Lua state does not see them.
-pub(crate) const MAX_IMAGE_BYTES: usize = 512 * 1024 * 1024;
+pub(crate) const MAX_IMAGE_BYTES: usize = 4 << 30;
 
 /// Most text scripts may print before the application collects it, and most of one line.
 pub(crate) const MAX_OUTPUT_BYTES: usize = 1024 * 1024;

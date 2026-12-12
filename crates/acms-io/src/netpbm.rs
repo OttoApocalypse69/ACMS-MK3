@@ -402,7 +402,7 @@ fn read_image(reader: &mut Reader<'_>, notes: &mut Vec<String>) -> Result<Image,
 const MAX_IMAGES: usize = 4096;
 
 /// Most bytes the pictures of one file may take together, once read.
-const MAX_DECODED_BYTES: usize = 1 << 30;
+const MAX_DECODED_BYTES: usize = 4 << 30;
 
 /// Reads a Netpbm file. Several images in one file become frames.
 pub fn import_netpbm(bytes: &[u8]) -> Result<Imported, IoError> {
@@ -803,7 +803,7 @@ mod tests {
         assert!(import_netpbm(b"P5 2 2 255\n\x00").is_err());
         assert!(import_netpbm(b"P2 2 1 10\n5 11\n").is_err());
         assert!(matches!(
-            import_netpbm(b"P5 5000 1 255\n"),
+            import_netpbm(b"P5 20000 1 255\n"),
             Err(IoError::Unsupported(_))
         ));
         // Every sample cut short anywhere, and with bytes changed everywhere.

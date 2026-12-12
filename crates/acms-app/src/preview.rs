@@ -4,13 +4,11 @@
 use acms_core::command::{CommandRegistry, Params};
 use acms_core::compositor;
 use acms_core::playback::Playback;
-use egui::{
-    Color32, ColorImage, DragValue, Pos2, Rect, RichText, Sense, TextureHandle, TextureOptions, Ui,
-    Vec2,
-};
+use egui::{Color32, DragValue, Rect, RichText, Sense, TextureOptions, Ui, Vec2};
 
 use crate::commands;
 use crate::state::{AppState, MAX_PREVIEW_SCALE};
+use crate::tiled_texture::TiledTexture;
 
 /// What the panel keeps between frames. None of it is part of the document.
 #[derive(Default)]
@@ -20,7 +18,7 @@ pub struct PreviewUi {
     clock: Option<f64>,
     /// The picture being shown, and what it is a picture of: the editor generation, the
     /// document's revision and the frame.
-    texture: Option<((u64, u64, usize), TextureHandle)>,
+    texture: Option<((u64, u64, usize), TiledTexture)>,
 }
 
 pub fn show(
@@ -62,11 +60,7 @@ pub fn show(
         .is_none_or(|(made_for, _)| *made_for != key)
     {
         let flat = compositor::compose(sprite, frame);
-        let size = [flat.width() as usize, flat.height() as usize];
-        let image = ColorImage::from_rgba_unmultiplied(size, &flat.to_rgba_bytes());
-        let texture = ui
-            .ctx()
-            .load_texture("preview", image, TextureOptions::NEAREST);
+        let texture = TiledTexture::new(ui.ctx(), "preview", &flat, TextureOptions::NEAREST);
         me.texture = Some((key, texture));
     }
     let size = Vec2::new(sprite.width() as f32, sprite.height() as f32);
@@ -101,16 +95,10 @@ pub fn show(
     let (area, _) = ui.allocate_exact_size(one * copies as f32, Sense::hover());
     let painter = ui.painter_at(area);
     painter.rect_filled(area, 0.0, state.theme.tokens().surface);
-    let whole = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
     for y in 0..copies {
         for x in 0..copies {
             let min = area.min + Vec2::new(x as f32 * one.x, y as f32 * one.y);
-            painter.image(
-                texture.id(),
-                Rect::from_min_size(min, one),
-                whole,
-                Color32::WHITE,
-            );
+            texture.paint(&painter, Rect::from_min_size(min, one), Color32::WHITE);
         }
     }
 }

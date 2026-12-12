@@ -29,7 +29,7 @@ use crate::cmg;
 pub const VERSION: u32 = 1;
 
 /// Most bytes all cels of a file may unpack to together.
-const MAX_DECODED_BYTES: usize = 1 << 30;
+const MAX_DECODED_BYTES: usize = 4 << 30;
 
 /// Whether a character can stand for a colour. Any character can, except those that would
 /// not show as one character in its place in a text editor: space (no colour), control

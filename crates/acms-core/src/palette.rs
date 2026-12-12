@@ -8,13 +8,13 @@ use crate::image::Image;
 use crate::sprite::{Palette, PaletteEntry, Ramp};
 
 /// Most colours a palette is given when it is made from a picture or a file.
-pub const MAX_PALETTE_COLORS: usize = 256;
+pub const MAX_PALETTE_COLORS: usize = 4096;
 
 /// Most colours a generated ramp can have.
 pub const MAX_RAMP_STEPS: usize = 32;
 
 /// Most ramps a palette can have.
-pub const MAX_RAMPS: usize = 256;
+pub const MAX_RAMPS: usize = 1024;
 
 /// Why a ramp could not be added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -395,10 +395,11 @@ mod tests {
         assert!(!more);
 
         // More colours than fit: the first ones are kept and the caller is told.
-        let pixels = (0..300_u32)
+        let count = MAX_PALETTE_COLORS as u32 + 44;
+        let pixels = (0..count)
             .map(|n| Rgba8::rgb(n as u8, (n >> 8) as u8, 7))
             .collect();
-        let image = Image::from_pixels(300, 1, pixels).unwrap();
+        let image = Image::from_pixels(count, 1, pixels).unwrap();
         let (palette, more) = from_image(&image);
         assert_eq!(palette.len(), MAX_PALETTE_COLORS);
         assert!(more);

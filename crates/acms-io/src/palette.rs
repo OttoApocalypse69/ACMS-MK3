@@ -346,7 +346,9 @@ mod tests {
         assert!(line(parse_palette("JASC-PAL\n0100\n", PaletteFormat::Pal)).contains("missing"));
         assert!(line(parse_palette("", PaletteFormat::Hex)).contains("no colours"));
 
-        let many: String = (0..300).map(|n| format!("{n:06x}\n")).collect();
+        let many: String = (0..MAX_PALETTE_COLORS + 44)
+            .map(|n| format!("{n:06x}\n"))
+            .collect();
         assert!(matches!(
             parse_palette(&many, PaletteFormat::Hex),
             Err(IoError::Unsupported(_))

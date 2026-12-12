@@ -22,7 +22,9 @@ use crate::theme::ThemeKind;
 
 /// Screen pixels per sprite pixel. Whole numbers when zoomed in, so every sprite pixel is the
 /// same size on screen; simple fractions when zoomed out.
-pub const ZOOM_LEVELS: [f32; 20] = [
+pub const ZOOM_LEVELS: [f32; 22] = [
+    1.0 / 16.0,
+    1.0 / 12.0,
     1.0 / 8.0,
     1.0 / 6.0,
     1.0 / 4.0,
@@ -45,7 +47,7 @@ pub const ZOOM_LEVELS: [f32; 20] = [
     64.0,
 ];
 
-const ZOOM_100: usize = 5;
+const ZOOM_100: usize = 7;
 
 /// Space kept free around the sprite when it is zoomed to fit, in screen pixels.
 const FIT_MARGIN: f32 = 24.0;
@@ -664,7 +666,7 @@ mod tests {
         view.zoom_by(1000, Vec2::ZERO);
         assert_eq!(view.zoom(), 64.0);
         view.zoom_by(-1000, Vec2::ZERO);
-        assert_eq!(view.zoom(), 1.0 / 8.0);
+        assert_eq!(view.zoom(), 1.0 / 16.0);
     }
 
     #[test]
@@ -699,7 +701,7 @@ mod tests {
 
         // Nothing fits: the smallest level is used.
         view.fit(Vec2::new(100_000.0, 100_000.0));
-        assert_eq!(view.zoom(), 1.0 / 8.0);
+        assert_eq!(view.zoom(), 1.0 / 16.0);
     }
 
     #[test]

@@ -17,10 +17,11 @@ use acms_core::color::Rgba8;
 use acms_core::compositor;
 use acms_core::geom::{Point, Rect};
 use acms_core::image::Image;
+use acms_core::palette::MAX_PALETTE_COLORS;
 use acms_core::sprite::{
     BlendMode, CelSource, Direction, Frame, GroupLayer, ImageLayer, Layer, LayerId, LayerKind,
-    MAX_LAYER_ID, MAX_LAYERS, MAX_SPRITE_SIZE, MAX_TILESETS, Palette, PaletteEntry, ReferenceLayer,
-    Sprite, Symmetry, Tag, TilemapLayer,
+    MAX_FRAMES, MAX_LAYER_ID, MAX_LAYERS, MAX_SLICES, MAX_SPRITE_SIZE, MAX_TAGS, MAX_TILESETS,
+    Palette, PaletteEntry, ReferenceLayer, Sprite, Symmetry, Tag, TilemapLayer,
 };
 use acms_core::tiles::{MAX_TILE_SIZE, MAX_TILES, Slice, TileGrid, Tileset, TilesetId};
 use serde::{Deserialize, Serialize};
@@ -627,23 +628,21 @@ fn upgrade_1_to_2(manifest: &mut serde_json::Value) {
     manifest["format_version"] = 2.into();
 }
 /// Most bytes the manifest of a file may unpack to.
-const MAX_MANIFEST_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
 
 /// Most bytes one picture in a file may unpack to (still compressed as a PNG).
-const MAX_PICTURE_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_PICTURE_BYTES: u64 = 1 << 30;
 
 /// Most bytes all the pictures of a file may take together once read.
-const MAX_DECODED_BYTES: usize = 1 << 30;
+const MAX_DECODED_BYTES: usize = 4 << 30;
 
 /// Most frames, cels, tilesets or tiles of a set a file may have.
-const MAX_FRAMES: usize = 10_000;
-const MAX_CELS: usize = 1 << 20;
+const MAX_CELS: usize = 1 << 22;
 /// Most tiles all the tilesets of a file may have together.
 const MAX_TOTAL_TILES: usize = MAX_TILES;
-const MAX_LISTED: usize = 4096;
 
 /// Most entries the archive may list.
-const MAX_ENTRIES: usize = 1 << 21;
+const MAX_ENTRIES: usize = 1 << 23;
 
 /// Reads one entry of the archive, refusing one that unpacks to more than `limit` bytes:
 /// a small archive can claim to hold a huge file.
@@ -671,7 +670,10 @@ fn read_entry<R: Read + Seek>(zip: &mut ZipArchive<R>, name: &str) -> Result<Vec
 
 /// Keeps count of the memory the pictures of one file take, so that a file naming the same
 /// small picture a million times cannot fill the memory.
-struct Budget(usize);
+struct Budget {
+    used: usize,
+    limit: usize,
+}
 
 impl Budget {
     fn take(&mut self, image: Image) -> Result<Image, IoError> {
@@ -681,8 +683,8 @@ impl Budget {
 
     /// Counts memory that will be used for pictures made later, from what is read now.
     fn charge(&mut self, bytes: usize) -> Result<(), IoError> {
-        self.0 = self.0.saturating_add(bytes);
-        if self.0 > MAX_DECODED_BYTES {
+        self.used = self.used.saturating_add(bytes);
+        if self.used > self.limit {
             return Err(IoError::Unsupported(
                 "the pictures in the file take more memory than ACMS can give them".to_owned(),
             ));
@@ -697,6 +699,11 @@ fn too_many(what: &str) -> IoError {
 
 /// Reads a sprite from an `.acms` archive.
 pub fn read_acms<R: Read + Seek>(reader: R) -> Result<Sprite, IoError> {
+    read_acms_within(reader, MAX_DECODED_BYTES)
+}
+
+/// [`read_acms`], with at most `max_decoded` bytes for all pictures together.
+fn read_acms_within<R: Read + Seek>(reader: R, max_decoded: usize) -> Result<Sprite, IoError> {
     let mut zip = ZipArchive::new(reader)?;
     if zip.len() > MAX_ENTRIES {
         return Err(too_many("entries"));
@@ -712,19 +719,23 @@ pub fn read_acms<R: Read + Seek>(reader: R) -> Result<Sprite, IoError> {
     if manifest.links.len() > MAX_CELS {
         return Err(too_many("linked cels"));
     }
-    if manifest.palette.len() > MAX_LISTED {
+    if manifest.palette.len() > MAX_PALETTE_COLORS {
         return Err(too_many("colours"));
     }
     if manifest.ramps.len() > acms_core::palette::MAX_RAMPS {
         return Err(too_many("ramps"));
     }
-    if manifest.ramps.iter().any(|ramp| ramp.len() > MAX_LISTED) {
+    if manifest
+        .ramps
+        .iter()
+        .any(|ramp| ramp.len() > MAX_PALETTE_COLORS)
+    {
         return Err(too_many("colours in a ramp"));
     }
-    if manifest.tags.len() > MAX_LISTED {
+    if manifest.tags.len() > MAX_TAGS {
         return Err(too_many("tags"));
     }
-    if manifest.slices.len() > MAX_LISTED {
+    if manifest.slices.len() > MAX_SLICES {
         return Err(too_many("slices"));
     }
 
@@ -768,7 +779,10 @@ pub fn read_acms<R: Read + Seek>(reader: R) -> Result<Sprite, IoError> {
     if tiles > MAX_TOTAL_TILES {
         return Err(too_many("tiles"));
     }
-    let mut budget = Budget(0);
+    let mut budget = Budget {
+        used: 0,
+        limit: max_decoded,
+    };
     let mut picture = |id: u32| {
         let image = decode_png(&read_entry(&mut zip, &reference_path(id))?)?;
         if image.width() > MAX_SPRITE_SIZE || image.height() > MAX_SPRITE_SIZE {
@@ -1725,8 +1739,8 @@ mod tests {
 
     #[test]
     fn tilemap_cels_are_counted_before_their_pictures_are_made() {
-        // A 4096 × 4096 canvas, and many tilemap cels of one tile each: every one would be
-        // drawn as a picture of the whole canvas.
+        // Many tilemap cels of one tile each: every one would be drawn as a picture of the
+        // whole canvas, 256 KB here. Twenty of them pass a budget of 4 MB.
         let sprite = tiled_sprite();
         let mut good = manifest_json(&sprite);
         let mut zip = ZipArchive::new(Cursor::new(archive(&sprite))).unwrap();
@@ -1734,23 +1748,22 @@ mod tests {
             .iter()
             .map(|name| ((*name).to_owned(), read_entry(&mut zip, name).unwrap()))
             .collect();
-        good["width"] = 4096.into();
-        good["height"] = 4096.into();
+        good["width"] = 256.into();
+        good["height"] = 256.into();
         let grid = good["grids"][0].clone();
         let mut grids = Vec::new();
-        // 17 cels of 64 MB each pass the 1 GB all pictures of a file may take.
-        for frame in 0..17 {
+        for frame in 0..20 {
             let mut one = grid.clone();
-            one["width"] = 1024.into();
-            one["height"] = 1024.into();
-            let mut cells = vec![0_u32; 1024 * 1024];
+            one["width"] = 64.into();
+            one["height"] = 64.into();
+            let mut cells = vec![0_u32; 64 * 64];
             cells[0] = 1;
             one["cells"] = cells.into();
             one["frame"] = frame.into();
             grids.push(one);
         }
         good["grids"] = grids.into();
-        good["frames"] = vec![serde_json::json!({ "duration_ms": 100 }); 17].into();
+        good["frames"] = vec![serde_json::json!({ "duration_ms": 100 }); 20].into();
         good["slices"] = serde_json::json!([]);
         let manifest = good.to_string();
         let mut files: Vec<(&str, &[u8])> = vec![(MANIFEST, manifest.as_bytes())];
@@ -1759,8 +1772,11 @@ mod tests {
                 .iter()
                 .map(|(name, bytes)| (name.as_str(), &bytes[..])),
         );
-        let result = read_acms(Cursor::new(archive_with(&files)));
+        let bytes = archive_with(&files);
+        let result = read_acms_within(Cursor::new(bytes.clone()), 4 << 20);
         assert!(matches!(result, Err(IoError::Unsupported(_))), "{result:?}");
+        // With room for them, the same file opens.
+        assert!(read_acms_within(Cursor::new(bytes), 64 << 20).is_ok());
     }
 
     #[test]
@@ -1773,7 +1789,10 @@ mod tests {
 
     #[test]
     fn the_same_picture_named_again_and_again_is_counted_each_time() {
-        let mut budget = Budget(MAX_DECODED_BYTES - 16);
+        let mut budget = Budget {
+            used: MAX_DECODED_BYTES - 16,
+            limit: MAX_DECODED_BYTES,
+        };
         assert!(budget.take(Image::new(2, 2)).is_ok());
         assert!(matches!(
             budget.take(Image::new(1, 1)),

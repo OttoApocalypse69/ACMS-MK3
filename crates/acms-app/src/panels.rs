@@ -859,9 +859,6 @@ fn palette(ui: &mut Ui, state: &mut AppState, registry: &Registry) {
 /// Side of one tile in the Tileset panel, in points.
 const TILE_SWATCH: f32 = 36.0;
 
-/// Largest side of the texture a tileset is shown with; graphics cards take no larger.
-const MAX_ATLAS_SIDE: u64 = 8192;
-
 /// The Tileset panel's picture of the tiles, and the generation, revision and tileset it was
 /// made for.
 #[derive(Default)]
@@ -887,7 +884,9 @@ fn tileset(ui: &mut Ui, state: &mut AppState, registry: &Registry, me: &mut Tile
     // Shown as one texture: one too large for the graphics card is not made.
     let atlas_w = u64::from(columns) * u64::from(set.tile_width());
     let atlas_h = u64::from(count.div_ceil(columns)) * u64::from(set.tile_height());
-    if atlas_w > MAX_ATLAS_SIDE || atlas_h > MAX_ATLAS_SIDE {
+    // The largest texture the graphics card takes.
+    let max_side = ui.ctx().input(|input| input.max_texture_side) as u64;
+    if atlas_w > max_side || atlas_h > max_side {
         let text = format!("{}: {count} tiles, too many to show here.", set.name);
         ui.label(RichText::new(text).weak());
         return;

@@ -17,7 +17,7 @@ use crate::tiles::{MAX_TILES, Slice, TileGrid, Tileset, TilesetId};
 
 /// Largest width or height of a sprite. The canvas is shown as a single texture, and this is
 /// a size every GPU the app targets can hold.
-pub const MAX_SPRITE_SIZE: u32 = 4096;
+pub const MAX_SPRITE_SIZE: u32 = 16_384;
 
 /// How long a new frame is shown.
 pub const DEFAULT_FRAME_MS: u32 = 100;
@@ -27,10 +27,10 @@ pub const MAX_GROUP_DEPTH: usize = 64;
 
 /// Most layers (groups included), frames, tags, slices and tilesets a sprite can have. Files
 /// are refused beyond these, and edits that would go past them too.
-pub const MAX_LAYERS: usize = 4096;
-pub const MAX_FRAMES: usize = 10_000;
-pub const MAX_TAGS: usize = 4096;
-pub const MAX_SLICES: usize = 4096;
+pub const MAX_LAYERS: usize = 16_384;
+pub const MAX_FRAMES: usize = 100_000;
+pub const MAX_TAGS: usize = 16_384;
+pub const MAX_SLICES: usize = 16_384;
 pub const MAX_TILESETS: usize = 1024;
 
 /// Largest layer id a sprite read from a file may use. Ids above it are kept free, so that

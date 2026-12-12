@@ -140,7 +140,7 @@ source = "git+https://github.com/OttoApocalypse69/ACMG?rev=96a0a96673ef73fdf406c
 
 [[package]]
 name = "acms-app"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "acms-core",
  "acms-io",
@@ -160,14 +160,14 @@ dependencies = [
 
 [[package]]
 name = "acms-core"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "acms-io"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "acmg",
  "acms-core",
@@ -182,7 +182,7 @@ dependencies = [
 
 [[package]]
 name = "acms-script"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "acms-core",
  "acms-io",
